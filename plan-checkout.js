@@ -1252,6 +1252,9 @@
         providerCode:          'stripe',
         providerRef:           result.paymentMethod.id,
         promoCode:             (state.trialMode || fromGiddyUp()) ? null : (state.promoCode || null),
+        // No referralCode, ever: finance applies an Affiliate or Agent code
+        // sent there exactly like a typed promo code (discount and
+        // attribution), which GiddyUp traffic must not receive.
       } }).then(function (data) {
         var r = data.publicCheckout || {};
         if (r.alreadySubscribed) { fail(r.message || 'This email already has a plan. Nothing was charged.'); return; }

@@ -2,6 +2,7 @@
 # Builds the Webflow embeds from the readable sources.
 #   dist/webflow-head.html    → paste into Pricing page settings, "Inside <head> tag"
 #   dist/webflow-footer.html  → paste into Pricing page settings, "Before </body> tag"
+#   dist/webflow-giddyup-head.html → paste into Project Settings → Custom Code → Head code
 # Webflow caps each slot at 50,000 characters, so the JS and CSS are minified.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -10,8 +11,10 @@ npx -y esbuild@0.25.5 plan-checkout.js --minify --target=es2017 --log-level=warn
 npx -y esbuild@0.25.5 plan-modals.css  --minify --log-level=warning --outfile=dist/plan-modals.min.css
 { printf '<style>'; cat dist/plan-modals.min.css; printf '</style>\n'; } > dist/webflow-head.html
 { printf '<script src="https://js.stripe.com/v3/"></script>\n<script>'; cat dist/plan-checkout.min.js; printf '</script>\n'; } > dist/webflow-footer.html
-for f in dist/webflow-head.html dist/webflow-footer.html; do
-  printf '%-26s %6d chars\n' "$f" "$(wc -c < "$f")"
+# dist/webflow-giddyup-head.html → paste into Project Settings, "Head code" (site-wide).
+sed '/^<!--/,/-->$/d' giddyup-head.html > dist/webflow-giddyup-head.html
+for f in dist/webflow-head.html dist/webflow-footer.html dist/webflow-giddyup-head.html; do
+  printf '%-30s %6d chars\n' "$f" "$(wc -c < "$f")"
 done
 # dist/preview.html: the page as Webflow will run it (minified embeds inlined), for local QA.
 python3 - <<'PY'
@@ -19,6 +22,8 @@ import re
 s = open('Merged Plan Selection.html').read()
 head = open('dist/webflow-head.html').read()
 foot = open('dist/webflow-footer.html').read()
+gu   = open('dist/webflow-giddyup-head.html').read()
+s = s.replace('<head>', '<head>\n' + gu.strip(), 1)
 s = s.replace('<link rel="stylesheet" href="plan-selection.css">', '<link rel="stylesheet" href="../plan-selection.css">')
 s = s.replace('src="asi-gold-logo.png"', 'src="../asi-gold-logo.png"')
 # a function, not a string: a replacement string would treat the CSS's backslash escapes as group references

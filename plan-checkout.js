@@ -1,8 +1,21 @@
 (function () {
   // ── Configuration ──────────────────────────────────────────────
-  // The only line that changes at the cutover.
-  var API = 'https://gateway-uat.attorneyshield.io/query';
-  // var API = 'https://gateway.attorneyshield.io/query';
+  // The live site runs against prod. The Webflow staging domain
+  // (*.webflow.io) and local previews use UAT, where test cards work.
+  var API = 'https://gateway.attorneyshield.io/query';
+  if (/(^|\.)webflow\.io$|^localhost$|^127\.0\.0\.1$|^$/.test(location.hostname)) {
+    API = 'https://gateway-uat.attorneyshield.io/query';
+  }
+
+  // GiddyUp (Everflow) affiliate tracking. The click is recorded by the
+  // site-wide head snippet (giddyup-head.html); the popup reports the
+  // funnel events and the paid conversion against that click. Ids from
+  // GiddyUp, 19 November 2026. Everything here is a no-op when the SDK is
+  // absent or the visit did not arrive from GiddyUp.
+  var GU = {
+    offerId: '1234',
+    events: { addToCart: 22527, initiateCheckout: 22528 }, // landing 22526 is sent by the head snippet
+  };
 
   var COUNTRY  = 'US';
   var CURRENCY = 'USD';
@@ -112,6 +125,47 @@
     return raw || 'Something went wrong. Please try again.';
   }
 
+  // ── GiddyUp (Everflow) ─────────────────────────────────────────
+  // The SDK keeps the click's transaction id in its own first-party
+  // cookie for GiddyUp's attribution window; an empty id means the visit
+  // is organic (or the SDK is not on the page).
+  function guTid() {
+    try { return (window.EF && EF.getTransactionId(GU.offerId)) || ''; } catch (e) { return ''; }
+  }
+  function fromGiddyUp() { return !!guTid(); }
+
+  // Funnel events (Add to Cart, Initiate Checkout). Trials are not in
+  // scope, so nothing is reported from a trial session.
+  function guEvent(id) {
+    var tid = guTid();
+    if (!tid || !id || state.trialMode) return;
+    try { EF.conversion({ offer_id: GU.offerId, adv_event_id: id, transaction_id: tid }); } catch (e) {}
+  }
+
+  // The paid conversion: amount is what the card was charged, in dollars;
+  // adv1 carries our order reference for GiddyUp's reconciliation.
+  function guConversion(ref, amountCents) {
+    var tid = guTid();
+    if (!tid || state.trialMode) return;
+    try {
+      EF.conversion({
+        offer_id: GU.offerId, adv_event_id: 0, transaction_id: tid,
+        amount: Math.round(amountCents) / 100,
+        order_id: ref || '', adv1: ref || '',
+        parameters: { currency: CURRENCY },
+      });
+    } catch (e) {}
+  }
+
+  // Promo codes are not offered to GiddyUp traffic (David, 18 Nov 2026):
+  // the row is hidden and no code is sent, so a sale is never both
+  // commissioned to GiddyUp and discounted by an in-house code.
+  function syncPromoRow() {
+    var hide = SALES_PAUSED || fromGiddyUp();
+    document.querySelector('.wfm-promo-row').style.display = hide ? 'none' : '';
+    if (hide) { state.promoCode = ''; state.promoData = null; }
+  }
+
   // ── State ──────────────────────────────────────────────────────
   var state = {
     plans: null,            // { Monthly: [plan], Semiannual: [plan], Annual: [plan] }
@@ -127,6 +181,7 @@
     step: 'account',        // 'account' | 'code' | 'payment' | 'success'
     buyer: { firstName: '', lastName: '', email: '' },
     verifiedEmail: null,    // email that passed the code in this popup session
+    verifiedUserID: null,   // that buyer's account id: the interim order reference for GiddyUp
     otp: { code: '', codeLength: OTP_LENGTH_FALLBACK, maskedEmail: '', resendAfter: RESEND_AFTER_FALLBACK },
     resendIn: 0,
     resendTimer: null,
@@ -335,13 +390,12 @@
 
     $id('wfm-modal1').classList.add('wfm-open');
 
+    syncPromoRow();
     if (SALES_PAUSED) {
       $id('wfm-tabs').innerHTML = '';
       $id('wfm-plan-list').innerHTML = '<div class="wfm-loading">' + esc(SALES_PAUSED_MESSAGE) + '</div>';
-      document.querySelector('.wfm-promo-row').style.display = 'none';
       return;
     }
-    document.querySelector('.wfm-promo-row').style.display = '';
 
     if (!state.plans) {
       loadPlans();
@@ -497,6 +551,7 @@
   window.wfmConfirmPlan = function (planId) {
     wfmSelectPlan(planId);
     showFooterBar();
+    guEvent(GU.events.addToCart);
   };
 
   // ── Footer bar ─────────────────────────────────────────────────
@@ -551,6 +606,7 @@
   window.wfmApplyPromo = function () {
     var code  = $id('wfm-promo-input').value.trim();
     var msgEl = $id('wfm-promo-msg');
+    if (fromGiddyUp()) { syncPromoRow(); return; }   // the row is hidden for this traffic
     if (!code) { msgEl.innerHTML = '<span class="wfm-promo-err">Enter a promo code.</span>'; return; }
     if (!state.selectedPlan) { msgEl.innerHTML = '<span class="wfm-promo-err">Select a plan first.</span>'; return; }
 
@@ -655,6 +711,7 @@
   window.wfmHideAccountsPicker = function () {
     $id('wfm-acct-picker').style.display = 'none';
     wfmPlanSections().forEach(function (el) { if (el) el.style.display = ''; });
+    syncPromoRow();
     setPickerHeader(false);
   };
 
@@ -794,6 +851,7 @@
     renderSummary();
     $id('wfm-modal1').classList.remove('wfm-open');
     $id('wfm-modal2').classList.add('wfm-open');
+    guEvent(GU.events.initiateCheckout);
     // Already verified in this popup session: straight to the card.
     var verified = state.verifiedEmail && state.buyer.email === state.verifiedEmail;
     goToStep(verified ? 'payment' : 'account');
@@ -1034,8 +1092,9 @@
       firstName: state.buyer.firstName,
       lastName:  state.buyer.lastName,
     })
-      .then(function () {
-        state.verifiedEmail = email;
+      .then(function (d) {
+        state.verifiedEmail  = email;
+        state.verifiedUserID = (d.verifyLoginOtp && d.verifyLoginOtp.userID) || null;
         stopResendTimer();
         setBusy(false, btn, labelEl, '', 'Verify Email');
         goToStep('payment');
@@ -1192,7 +1251,7 @@
         trialDays:             state.trialMode ? plan.trial_period_days : 0,
         providerCode:          'stripe',
         providerRef:           result.paymentMethod.id,
-        promoCode:             state.trialMode ? null : (state.promoCode || null),
+        promoCode:             (state.trialMode || fromGiddyUp()) ? null : (state.promoCode || null),
       } }).then(function (data) {
         var r = data.publicCheckout || {};
         if (r.alreadySubscribed) { fail(r.message || 'This email already has a plan. Nothing was charged.'); return; }
@@ -1255,12 +1314,25 @@
     }
     $id('wfm-modal2-title').textContent = state.trialMode ? 'Trial Started' : 'All Set';
     goToStep('success');
+
+    if (!state.trialMode) {
+      // Order reference: the invoice number once finance returns it from
+      // publicCheckout (add `invoiceNumber` to PUBLIC_CHECKOUT when that
+      // field is on prod); until then the buyer's account id, which
+      // GiddyUp accepted for reconciliation. The amount is what was
+      // charged: GiddyUp traffic has no promo code, and a code the server
+      // refused was charged at full price.
+      var t = totals();
+      guConversion((r && r.invoiceNumber) || state.verifiedUserID,
+                   (r && r.promoRefusedReason) ? t.subtotalCents : t.dueTodayCents);
+    }
   }
 
   // ── Resets ─────────────────────────────────────────────────────
   function resetBuyer() {
     state.buyer = { firstName: '', lastName: '', email: '' };
     state.verifiedEmail = null;
+    state.verifiedUserID = null;
     state.otp = { code: '', codeLength: OTP_LENGTH_FALLBACK, maskedEmail: '', resendAfter: RESEND_AFTER_FALLBACK };
     stopResendTimer();
     state.resendIn = 0;

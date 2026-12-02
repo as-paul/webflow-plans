@@ -12,7 +12,12 @@ npx -y esbuild@0.25.5 plan-modals.css  --minify --log-level=warning --outfile=di
 { printf '<style>'; cat dist/plan-modals.min.css; printf '</style>\n'; } > dist/webflow-head.html
 { printf '<script src="https://js.stripe.com/v3/"></script>\n<script>'; cat dist/plan-checkout.min.js; printf '</script>\n'; } > dist/webflow-footer.html
 # dist/webflow-giddyup-head.html → paste into Project Settings, "Head code" (site-wide).
-sed '/^<!--/,/-->$/d' giddyup-head.html > dist/webflow-giddyup-head.html
+# That slot also holds the site's CSS (about 48,000 characters) under the same
+# 50,000 cap, so the script is minified; the style rule is already compact.
+sed -n '/<script>/,/<\/script>/p' giddyup-head.html | sed '1d;$d' > dist/giddyup-head.src.js
+npx -y esbuild@0.25.5 dist/giddyup-head.src.js --minify --target=es2017 --log-level=warning --outfile=dist/giddyup-head.min.js
+rm dist/giddyup-head.src.js
+{ sed -n '/^<style>/p' giddyup-head.html; printf '<script>'; cat dist/giddyup-head.min.js; printf '</script>\n'; } > dist/webflow-giddyup-head.html
 for f in dist/webflow-head.html dist/webflow-footer.html dist/webflow-giddyup-head.html; do
   printf '%-30s %6d chars\n' "$f" "$(wc -c < "$f")"
 done

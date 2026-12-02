@@ -1,39 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^="wfmOpenTrial"],.wfm-gu .wfm-trial-only,.wfm-gu .trial-band,.wfm-gu section:has(> .wrap > .trial-band){display:none !important}</style>
-<script>
-(function () {
-  var s = document.createElement('script');
-  s.src = 'https://www.gu-ecom.com/scripts/sdk/everflow.js';
-  s.async = true;
-  var OID = '1234';
-  function mark() { document.documentElement.className += ' wfm-gu'; }
-  s.onload = function () {
-    if (EF.getTransactionId(OID)) mark();   // returning GiddyUp visitor
-    var oid = EF.urlParameter('oid'), affid = EF.urlParameter('affid');
-    if (!oid || !affid) return;             // organic visit: nothing to record
-    if (EF.getTransactionId(oid)) return;   // one click per session
-    EF.click({
-      offer_id: oid,
-      affiliate_id: affid,
-      creative_id: EF.urlParameter('lpid'),
-      sub1: EF.urlParameter('sub1'), sub2: EF.urlParameter('sub2'),
-      sub3: EF.urlParameter('sub3'), sub4: EF.urlParameter('sub4'),
-      sub5: EF.urlParameter('sub5'), sub6: EF.urlParameter('sub6'),
-      sub7: EF.urlParameter('sub7'), sub8: EF.urlParameter('sub8'),
-      sub9: EF.urlParameter('sub9'), sub10: EF.urlParameter('sub10'),
-      uid: EF.urlParameter('uid'),
-      source_id: 'DL',
-      transaction_id: EF.urlParameter('_ef_transaction_id')
-    }).then(function (tid) {
-      if (!tid) return;                     // refused (e.g. outside the offer's geo targeting)
-      EF.conversion({ offer_id: oid, adv_event_id: 22526, transaction_id: tid });
-      if (oid === OID) mark();
-    });
-  };
-  document.head.appendChild(s);
-})();
+<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^=wfmOpenTrial],.wfm-gu .wfm-trial-only,.wfm-gu .trial-band,.wfm-gu section:has(>.wrap>.trial-band){display:none!important}</style>
+<script>(function(){var e=document.createElement("script");e.src="https://www.gu-ecom.com/scripts/sdk/everflow.js",e.async=!0;var a="1234";function u(){document.documentElement.className+=" wfm-gu"}e.onload=function(){EF.getTransactionId(a)&&u();var r=EF.urlParameter("oid"),t=EF.urlParameter("affid");!r||!t||EF.getTransactionId(r)||EF.click({offer_id:r,affiliate_id:t,creative_id:EF.urlParameter("lpid"),sub1:EF.urlParameter("sub1"),sub2:EF.urlParameter("sub2"),sub3:EF.urlParameter("sub3"),sub4:EF.urlParameter("sub4"),sub5:EF.urlParameter("sub5"),sub6:EF.urlParameter("sub6"),sub7:EF.urlParameter("sub7"),sub8:EF.urlParameter("sub8"),sub9:EF.urlParameter("sub9"),sub10:EF.urlParameter("sub10"),uid:EF.urlParameter("uid"),source_id:"DL",transaction_id:EF.urlParameter("_ef_transaction_id")}).then(function(s){s&&(EF.conversion({offer_id:r,adv_event_id:22526,transaction_id:s}),r===a&&u())})},document.head.appendChild(e)})();
 </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">

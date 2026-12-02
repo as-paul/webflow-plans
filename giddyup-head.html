@@ -4,11 +4,15 @@
      click's transaction id; a click is only sent when the GiddyUp parameters
      are in the URL and no click has been recorded in this session.
      While a GiddyUp click is on record the page gets the "wfm-gu" class, which
-     hides every free-trial entry point: trials are out of GiddyUp's scope
+     hides everything about free trials: trials are out of GiddyUp's scope
      (David, 18 Nov 2026), so their visitors are only offered paid plans.
+     Hidden: every trial button (.wfm-trial-btn and any onclick="wfmOpenTrial…"),
+     the "Not sure yet? Start a 7-day limited trial" card (.trial-band and its
+     section), and anything marked class="wfm-trial-only", which is how trial
+     wording inside shared copy is wrapped in the Webflow embeds (David, 2 Dec 2026).
      Ids from GiddyUp, 19 November 2026: offer 1234, Landing Page event 22526.
      Test affiliate id 1134, e.g. https://www.attorney-shield.com/plans?affid=1134&oid=1234 -->
-<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^="wfmOpenTrial"]{display:none !important}</style>
+<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^="wfmOpenTrial"],.wfm-gu .wfm-trial-only,.wfm-gu .trial-band,.wfm-gu section:has(> .wrap > .trial-band){display:none !important}</style>
 <script>
 (function () {
   var s = document.createElement('script');

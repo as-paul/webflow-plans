@@ -775,6 +775,10 @@
   // Called from a plan card on the main page — opens Modal 1 filtered to
   // that plan type and in trial mode so Continue goes to the trial form.
   window.wfmOpenTrial = function (planNameHint) {
+    // GiddyUp visitors are not offered trials (out of GiddyUp's scope, David,
+    // 18 Nov 2026). The site-wide head snippet hides the trial buttons; any
+    // that is still reached opens the paid flow instead.
+    if (fromGiddyUp()) { wfmOpen(planNameHint || null); return; }
     wfmOpen(planNameHint || null); // opens modal 1, resets all state
     state.trialMode = true; // set after wfmOpen so it survives the reset
     $id('wfm-modal1').classList.add('wfm-trial-mode');

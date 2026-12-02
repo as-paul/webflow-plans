@@ -1,9 +1,13 @@
+<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^="wfmOpenTrial"]{display:none !important}</style>
 <script>
 (function () {
   var s = document.createElement('script');
   s.src = 'https://www.gu-ecom.com/scripts/sdk/everflow.js';
   s.async = true;
+  var OID = '1234';
+  function mark() { document.documentElement.className += ' wfm-gu'; }
   s.onload = function () {
+    if (EF.getTransactionId(OID)) mark();   // returning GiddyUp visitor
     var oid = EF.urlParameter('oid'), affid = EF.urlParameter('affid');
     if (!oid || !affid) return;             // organic visit: nothing to record
     if (EF.getTransactionId(oid)) return;   // one click per session
@@ -20,7 +24,9 @@
       source_id: 'DL',
       transaction_id: EF.urlParameter('_ef_transaction_id')
     }).then(function (tid) {
-      if (tid) EF.conversion({ offer_id: oid, adv_event_id: 22526, transaction_id: tid });
+      if (!tid) return;                     // refused (e.g. outside the offer's geo targeting)
+      EF.conversion({ offer_id: oid, adv_event_id: 22526, transaction_id: tid });
+      if (oid === OID) mark();
     });
   };
   document.head.appendChild(s);

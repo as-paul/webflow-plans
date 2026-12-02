@@ -3,14 +3,21 @@
      the click. The SDK loads on every page so the plans popup can read the
      click's transaction id; a click is only sent when the GiddyUp parameters
      are in the URL and no click has been recorded in this session.
+     While a GiddyUp click is on record the page gets the "wfm-gu" class, which
+     hides every free-trial entry point: trials are out of GiddyUp's scope
+     (David, 18 Nov 2026), so their visitors are only offered paid plans.
      Ids from GiddyUp, 19 November 2026: offer 1234, Landing Page event 22526.
      Test affiliate id 1134, e.g. https://www.attorney-shield.com/plans?affid=1134&oid=1234 -->
+<style>.wfm-gu .wfm-trial-btn,.wfm-gu [onclick^="wfmOpenTrial"]{display:none !important}</style>
 <script>
 (function () {
   var s = document.createElement('script');
   s.src = 'https://www.gu-ecom.com/scripts/sdk/everflow.js';
   s.async = true;
+  var OID = '1234';
+  function mark() { document.documentElement.className += ' wfm-gu'; }
   s.onload = function () {
+    if (EF.getTransactionId(OID)) mark();   // returning GiddyUp visitor
     var oid = EF.urlParameter('oid'), affid = EF.urlParameter('affid');
     if (!oid || !affid) return;             // organic visit: nothing to record
     if (EF.getTransactionId(oid)) return;   // one click per session
@@ -27,7 +34,9 @@
       source_id: 'DL',
       transaction_id: EF.urlParameter('_ef_transaction_id')
     }).then(function (tid) {
-      if (tid) EF.conversion({ offer_id: oid, adv_event_id: 22526, transaction_id: tid });
+      if (!tid) return;                     // refused (e.g. outside the offer's geo targeting)
+      EF.conversion({ offer_id: oid, adv_event_id: 22526, transaction_id: tid });
+      if (oid === OID) mark();
     });
   };
   document.head.appendChild(s);
